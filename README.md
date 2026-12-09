@@ -2,8 +2,8 @@
 
 基于 [libxposed API 102](https://repo.maven.apache.org/maven2/io/github/libxposed/) 的 LSPosed 模块，为百度贴吧（`com.baidu.tieba`）提供去广告、界面精简、功能增强与隐私保护。
 
-- 模块版本：**0.3.12**（versionCode 18）
-- 目标版本：百度贴吧 **22.15.1.1**（versionCode 370082053）
+- 模块版本：**0.3.13**（versionCode 19）
+- 目标版本：百度贴吧 **22.15.5.0**（versionCode 370083072）
 - 包名：`io.github.yigenhuobah.tiebaquiet`
 - 运行环境：LSPosed 2.1+ / Vector 2.2+（Zygisk），API 102
 - 主平台：[CodeFloe](https://codefloe.com/quiet-tools/tiebaquiet) ｜ 项目主页：[quiet-tools.codefloe.page](https://quiet-tools.codefloe.page/) ｜ 反馈：[Issues](https://codefloe.com/quiet-tools/tiebaquiet/issues/new) ｜ 通知：[Telegram](https://t.me/yigenhuobah)
@@ -73,7 +73,7 @@
 - **框架已连接**：作用域已勾选，但贴吧进程当前未注入（启动贴吧后生效）
 - **已激活**：贴吧进程已注入，显示框架 API 版本
 
-异常横幅只在两种情况下出现：贴吧版本不是 22.14.1.0，或已启用且明确失败的功能数 ≥ 2。框架未绑定时开关置灰，避免“改了没用”。设置页末尾提供「恢复默认」：二次确认后写入全部默认值、清理旧 group 键并回读校验，失败会明确提示。
+异常横幅只在两种情况下出现：贴吧版本不在已适配清单中，或已启用且明确失败的功能数 ≥ 2。框架未绑定时开关置灰，避免“改了没用”。设置页末尾提供「恢复默认」：二次确认后写入全部默认值、清理旧 group 键并回读校验，失败会明确提示。
 
 ## 诊断与关于
 
@@ -86,7 +86,7 @@
 2. 在 LSPosed 管理器中启用「贴吧静净」，作用域勾选「百度贴吧」。
 3. 强制停止并重新打开贴吧。
 
-要求：LSPosed 2.1+ / Vector 2.2+（Zygisk），libxposed API 102；百度贴吧 22.14.1.0。
+要求：LSPosed 2.1+ / Vector 2.2+（Zygisk），libxposed API 102；百度贴吧 22.14.1.0 / 22.15.1.1 / 22.15.5.0。
 
 ## 构建
 
@@ -104,7 +104,7 @@
 ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease --no-daemon
 ```
 
-当前共 **451 个 JVM 单测**（`app/src/test`），CI 在 push 到 main 和 PR 时运行单测与 lint。
+当前共 **530 个 JVM 单测**（`app/src/test`），CI 在 push 到 main 和 PR 时运行单测与 lint。
 
 本地预检：`bash tools/preflight.sh`；锚点体检：`bash tools/check-mounts.sh --apk <贴吧apk>`（缺省自动探测；无 DexSQL 时进入降级模式、只校验锚点表完整性并以 2 退出；确需放行时显式加 `--allow-degraded`）。
 
@@ -114,10 +114,10 @@
 
 - `TiebaQuietModule`：libxposed 入口，仅注入贴吧主进程；安装完成后启动诊断回传。
 - `Feature` / `FeatureRegistry`：25 个功能的编号、remote key、文案、默认值、分组与安装器。
-- `anchor/AnchorTable`：读取打包进 APK 的 `anchors.json`（63 个方法/字段锚点 + 13 个类锚点，另含 22.15.1.1 的 25 个方法变体与 4 个类变体），按宿主版本选择 profile 后反射校验类/方法是否存在；缺失时只禁用对应功能，版本不匹配只告警不阻断。
+- `anchor/AnchorTable`：读取打包进 APK 的 `anchors.json`（63 个基线方法/字段锚点 + 13 个基线类锚点，另含 `22.15.1.1` 的 25 个方法变体与 4 个类变体、`22.15.5.0` 的 21 个方法变体与 6 个类变体），按宿主版本选择 profile 后反射校验类/方法是否存在；缺失时只禁用对应功能，版本不匹配只告警不阻断。
 - `FeatureAnchors` / `ProfileAvailability`：`feature_anchors.json` 声明每个功能依赖的 mount id（多个功能可共享同一 mount）；设置页据此把当前宿主版本缺少挂载点的功能置灰，并在选版未命中时显示未适配横幅。`ProfileAvailability` 已上收到 core-android，模块只保留 `Feature.requiredAnchors()` 投影。
 - `feature/phase1|2|3`：各功能的 hook 安装器；`CardFilter` / `FeedCardSweeper` 为信息流过滤公共逻辑。
-- `feature/BdWrapperMembers` + `bd_wrapper_candidates.json`：BdRecyclerAdapter/BdRecyclerView 的成员规格。22.15.1.1 已用真实 APK 的 dexsql 核对（`getWrappedAdapter()` → `L()` → 字段 `c`；`getHeaderViewsCount()` → `K()` → `pf.i()`），并以 `@22.15.1.1` variant-only 锚点收编进 `anchors.json` 的 22.15.1.1 profile；运行时经 `AnchorTable` 解析。22.14.1.0 仍无本仓可用的 dex 证据，继续按 22.12 候选名 duck-typing 并输出诊断。`bd_wrapper_candidates.json` 只是文档化副本，不是运行时输入。
+- `feature/BdWrapperMembers` + `bd_wrapper_candidates.json`：BdRecyclerAdapter/BdRecyclerView 的成员规格。22.15.1.1 与 22.15.5.0 已用真实 APK 的 dexsql 核对（`getWrappedAdapter()` → `L()` → 字段 `c`；`getHeaderViewsCount()` → `K()` → `pf.i()`），并以 `@22.15.1.1` variant-only 锚点收编进 `anchors.json`（`22.15.5.0` 经 `base` 继承）；运行时经 `AnchorTable` 解析。22.14.1.0 仍无本仓可用的 dex 证据，继续按 22.12 候选名 duck-typing 并输出诊断。`bd_wrapper_candidates.json` 只是文档化副本，不是运行时输入。
 - `Config` / `ConfigStore` / `ConfigMigration`：目标进程读、模块 App 写；新写入只写 `config`，首次绑定后按 feature 一次性迁移旧 `features` 值（durable `config_migration_v1` 标记），读取按 `config` → `features` → 默认值兜底一个版本。
 - `ServiceBridge`：XposedService 绑定、占位 binder 过滤与 remote prefs 获取。
 - `HookState` / `hooks/Report` / `StatusProvider`：目标进程每 3 秒检查注册/命中/跳过状态，内容变化才回传、不变时每 5 分钟心跳；模块 App 侧校验 UID 后同步 `commit()` 落盘，并按会话标识、10 分钟 TTL 与 critical 标记供诊断页和失败横幅读取。
@@ -140,12 +140,14 @@ python tools/gen_anchors.py --apk <新版本apk> --version <新versionCode> --ch
 | 宿主版本 | versionCode | 状态 | 可用功能数 | 缺失功能 |
 | --- | --- | --- | --- | --- |
 | 22.14.1.0 | 370016512 | 冻结 | 25 | — |
-| 22.15.1.1 | 370082053 | 最新 | 25 | — |
+| 22.15.1.1 | 370082053 | 冻结 | 25 | — |
+| 22.15.5.0 | 370083072 | 最新 | 25 | — |
 <!-- END:VERSION_MATRIX -->
 
 | 宿主版本 | 状态 | 说明 |
 |---|---|---|
-| 22.15.1.1（370082053） | 已适配（最新） | 18 个方法锚点 + 4 个类锚点重定位，另新增 7 个 variant-only 运行时锚点（4 个 Bd wrapper 成员 + 3 个 AD-05 binder 补漏）；静态体检 83/83、0 SIG / 0 GONE |
+| 22.15.5.0（370083072） | 已适配（最新） | 21 个方法锚点（18 核心 + 3 AD-05 可选 binder）+ 6 个类锚点重定位（`BaseForumResParser` 解析入口 `a`→`c` 并新增布尔尾参；`lego_ad_wrapper`→`d1f$a`、`lego_ad_data`→`b1f`），继承 `22.15.1.1` 的 4 个 Bd wrapper 成员（已用 22.15.5.0 dex 复核）；静态体检 83/83、0 SIG / 0 GONE |
+| 22.15.1.1（370082053） | 已适配（冻结） | 18 个方法锚点 + 4 个类锚点重定位，另新增 7 个 variant-only 运行时锚点（4 个 Bd wrapper 成员 + 3 个 AD-05 binder 补漏）；`tools/profile-locks.json` 锁定展开结果 |
 | 22.14.1.0（370016512） | 已适配（冻结） | 基线 profile，`tools/profile-locks.json` 锁定展开结果 |
 | 22.13.1.1（369950981） | 历史适配，不再保证 | 0.3.6 及以前使用；22.14.1.0 混淆名洗牌后需重新生成锚点 |
 
@@ -155,10 +157,11 @@ python tools/gen_anchors.py --apk <新版本apk> --version <新versionCode> --ch
 - “启动任务精简”曾 hook `LaunchTask.run()`，但它是所有启动任务的模板方法，跳过会导致 Fresco 图片管线未初始化、贴吧启动即闪退，已移除。
 - 修改开关后需要强制停止并重新打开贴吧生效（RemotePreferences 在进程启动时读取）。
 
-### 已知限制（0.3.11）
+### 已知限制（0.3.13）
 
 - **安装包签名校验**：启动时核对 APK 签名证书与内置指纹；签名不符会首次启动警告一次（不阻断功能）。该校验只能提示二次打包，恶意修改仍可移除，请优先从 CodeFloe Releases / Telegram 频道下载。
-- **22.15.1.1 锚点已按 DexSQL 重定位并补齐**：18 个方法锚点 + 4 个类锚点以 `@22.15.1.1` 变体增量挂载，另新增 7 个 variant-only 锚点（4 个 Bd wrapper 成员 + 3 个 AD-05 feed binder 补漏），`check-mounts.sh` 83/83、0 SIG / 0 GONE；本轮未对 22.15.1.1 做真机逐项回归。
+- **22.15.5.0 锚点已按 DexSQL 重定位并复核**：21 个方法锚点（含 3 个 AD-05 可选 binder）与 6 个类锚点以 `@22.15.5.0` 变体增量挂载，4 个 Bd wrapper 成员在 22.15.5.0 dex 上复核一致并经 `base` 继承，`check-mounts.sh` 83/83、0 SIG / 0 GONE；本轮未对 22.15.5.0 做真机回归。
+- **22.15.1.1 锚点已冻结**：18 个方法锚点 + 4 个类锚点 + 7 个 variant-only 锚点由 `tools/profile-locks.json` 锁定。
 - **22.14.1.0 锚点已重生成，已完成真机冒烟、未逐项回归**：2026-11-14 基于 22.14.1.0（versionCode 370016512）APK 全量重定位 22 个锚点/类（16 个方法锚点 + 6 个类锚点，20 个 c/m/s 值变更），当前 61 方法 + 2 字段 + 13 类，`check-mounts.sh` 63/63 + 13/13、0 MISSING；真机 `ready: 14 installed, 0 skipped, target=22.14.1.0`，功能行为未逐项真机回归。
 - **AD-05 直播卡过滤**：sweep 的 `BdRecyclerAdapter` 解包在 22.14 实机验证（`feed_sweep` registered、无 adapter mismatch）。22.15.1.1 的 `L/K/getWrappedAdapter/getHeaderViewsCount` 已用真实 APK dex 核对并收编进 anchors profile；22.14 仍按候选名 duck-typing（`bd_wrapper_candidates.json` 保持 unverified）。新增的 22.15.1.1 binder 锚点覆盖 `live`/`live_card`/`side_voice_room` 三种模板，其中 `side_voice_room` 不含 live token，是旧 token 白名单的确定漏网；`feed_voice`（`CardPlayVoiceView`）因无法证明是直播/语音房卡而未收编，留作候选。
 - **AD-05 binder 隐藏未真机复用验证**：22.15.1.1 的 `feed_live_bind`/`feed_live_card_bind`/`side_voice_room_bind` 只完成 dex 锚点核对与 JVM 状态机测试（binder 先隐藏、sweep 后隐藏不会覆盖 `OriginalState`）；设备在拉取 APK 后已断连，本轮未在真机复现滚动回收/复用，过滤效果仍属静态 + 单测验证，不宣称真机已确认。
